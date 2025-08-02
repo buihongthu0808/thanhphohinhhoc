@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trò chơi: Thành Phố Hình Học</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            overflow: hidden;
+            background: linear-gradient(-45deg, #f0f9ff, #e0f2fe, #cffafe, #a5f3fc);
+            background-size: 400% 400%;
+            animation: gradientBG 20s ease infinite;
+        }
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        h1, h2 {
+             font-weight: 900; /* Black weight */
+        }
+        .level-card {
+            transition: all 0.2s ease-in-out;
+            cursor: pointer;
+            position: relative; 
+        }
+        .level-card:hover:not(:disabled) {
+            transform: translateY(-8px) scale(1.03);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+        }
+        .level-card:disabled {
+            cursor: not-allowed;
+        }
+        .level-card.locked::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(255, 255, 255, 0.7);
+            border-radius: 0.5rem;
+        }
+        .level-card svg {
+             width: 100%;
+             height: 100px;
+             object-fit: contain;
+        }
+        .shape-container-game svg {
+             width: 100%;
+             height: 100%;
+             object-fit: contain;
+        }
+        .answer-btn {
+            transition: all 0.2s ease-in-out;
+            background: linear-gradient(to right, #818cf8, #a78bfa);
+            box-shadow: 0 4px 6px rgba(129, 140, 248, 0.3);
+            border-bottom: 4px solid #6366f1;
+        }
+        .answer-btn:hover:not(:disabled) {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 15px rgba(129, 140, 248, 0.4);
+        }
+        .answer-btn:active:not(:disabled) {
+             transform: translateY(-1px);
+             box-shadow: 0 4px 8px rgba(129, 140, 248, 0.3);
+        }
+        .correct-answer {
+            background: linear-gradient(to right, #4ade80, #22c55e) !important;
+            border-bottom-color: #16a34a !important;
+            transform: scale(1.05);
+            animation: pulse-correct 0.5s;
+        }
+        .wrong-answer {
+            background: linear-gradient(to right, #f87171, #ef4444) !important;
+            border-bottom-color: #dc2626 !important;
+            animation: shake 0.5s;
+        }
+        @keyframes pulse-correct {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1.05); }
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+        .feedback-icon {
+            font-size: 8rem;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            opacity: 0;
+            animation: pop-in-out 1s;
+            text-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+        @keyframes pop-in-out {
+            0%, 100% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+            20%, 80% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center h-screen p-2">
+
+    <div id="game-container" class="relative w-full max-w-3xl mx-auto bg-white/70 backdrop-blur-sm rounded-2xl shadow-2xl p-4 md:p-6 text-center text-slate-700 flex flex-col h-[98vh] max-h-[800px]">
+        
+        <!-- Màn hình bắt đầu (Lựa chọn màn chơi) -->
+        <div id="start-screen" class="flex flex-col h-full">
+             <!-- Thanh tiêu đề -->
+            <div class="relative flex justify-between items-center w-full mb-4 flex-shrink-0">
+                 <button id="toggle-sound-btn" class="text-slate-400 hover:text-sky-500 z-10">
+                    <svg id="sound-on-icon" xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+                    <svg id="sound-off-icon" xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
+                </button>
+                 <div class="flex items-center gap-2 bg-amber-100 text-amber-600 font-bold px-4 py-2 rounded-full">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                    <span id="total-stars-display" class="text-2xl">0</span>
+                 </div>
+            </div>
+            <!-- Nội dung chính -->
+            <div class="flex-grow flex flex-col justify-center items-center">
+                <h1 id="start-title" class="text-3xl sm:text-4xl md:text-5xl font-black text-sky-600 uppercase">THÀNH PHỐ HÌNH HỌC</h1>
+                <p id="start-subtitle" class="text-base sm:text-lg my-6 text-slate-600">Bé hãy chọn một hình để bắt đầu thử thách nhé!</p>
+                <div id="level-selection-grid" class="w-full grid grid-cols-2 sm:grid-cols-3 gap-4">
+                    <!-- Các màn chơi sẽ được tạo tự động ở đây -->
+                </div>
+                <button id="restart-game-btn" class="hidden mt-8 w-full md:w-auto bg-gradient-to-r from-green-400 to-emerald-500 text-white font-bold py-3 px-10 sm:py-4 sm:px-12 rounded-full text-xl sm:text-2xl shadow-lg border-b-4 border-green-700 hover:scale-105 transition-transform">Chơi Lại Từ Đầu</button>
+            </div>
+        </div>
+
+        <!-- Màn hình trò chơi -->
+        <div id="game-screen" class="hidden flex flex-col h-full">
+            <!-- Thanh tiến trình và điểm số -->
+            <div class="flex justify-between items-center mb-2 gap-4 flex-shrink-0">
+                <div class="w-full bg-gray-200 rounded-full h-4">
+                    <div id="progress-bar" class="bg-green-500 h-4 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+                <div class="text-lg font-bold text-amber-500 whitespace-nowrap">
+                    Điểm: <span id="score">0</span>
+                </div>
+            </div>
+
+            <!-- Khu vực hiển thị hình ảnh -->
+            <div id="image-display" class="shape-container-game bg-sky-50 p-2 rounded-lg my-2 flex-grow min-h-0 flex items-center justify-center">
+                <!-- SVG sẽ được chèn vào đây -->
+            </div>
+
+            <!-- Câu hỏi -->
+            <div class="flex items-center justify-center gap-2 my-2 flex-shrink-0">
+                 <h2 id="question-text" class="text-xl md:text-2xl font-black"></h2>
+                 <button id="speak-question-btn" class="text-slate-500 hover:text-sky-500">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+                 </button>
+            </div>
+
+            <!-- Các lựa chọn trả lời -->
+            <div id="answer-options" class="grid grid-cols-2 gap-2 md:gap-4 flex-shrink-0">
+                <!-- Các nút trả lời sẽ được chèn vào đây -->
+            </div>
+        </div>
+
+        <!-- Màn hình kết thúc -->
+        <div id="end-screen" class="hidden flex flex-col justify-center items-center h-full">
+            <h1 id="end-title" class="text-4xl md:text-5xl font-black text-green-500 mb-4">Hoàn Thành!</h1>
+            <p id="end-subtitle" class="text-2xl mb-2 text-slate-600">Con đã làm rất tốt!</p>
+            <div class="text-3xl font-bold text-amber-500 mb-6">
+                Con nhận được <span id="stars-earned" class="text-5xl"></span>
+            </div>
+            <div id="end-emoji" class="text-9xl mb-8">🎉</div>
+            <button id="back-to-menu-btn" class="w-full md:w-auto bg-gradient-to-r from-sky-400 to-blue-500 text-white font-bold py-4 px-12 rounded-full text-2xl shadow-lg border-b-4 border-sky-700 hover:scale-105 transition-transform">
+                Tiếp tục
+            </button>
+        </div>
+        
+        <!-- Biểu tượng phản hồi -->
+        <div id="feedback-indicator" class="pointer-events-none"></div>
+
+    </div>
+
+    <script>
+        // --- DỮ LIỆU TRÒ CHƠI ---
+        let levels = [
+            { id: 'a', name: 'Ngôi Nhà', starsRequired: 0, stars: 0, svg: `<svg viewBox="0 0 100 100"><rect x="10" y="50" width="80" height="45" fill="#60a5fa" stroke="#2563eb" stroke-width="1"/><circle cx="35" cy="75" r="9" fill="#fcd34d" stroke="#f59e0b" stroke-width="1"/><circle cx="65" cy="75" r="9" fill="#fcd34d" stroke="#f59e0b" stroke-width="1"/><polygon points="10,50 50,50 30,20" fill="#f87171" stroke="#dc2626" stroke-width="1"/><polygon points="50,50 90,50 70,20" fill="#f87171" stroke="#dc2626" stroke-width="1"/><polygon points="30,20 70,20 50,50" fill="#facc15" stroke="#f59e0b" stroke-width="1"/></svg>`, 
+              shapes: [
+                { name: 'tròn', name_vn: 'hình tròn', count: 2, audio: 'your/audio/file.wav' },
+                { name: 'tam giác', name_vn: 'hình tam giác', count: 3 },
+                { name: 'chữ nhật', name_vn: 'hình chữ nhật', count: 1 }
+              ]},
+            { id: 'b', name: 'Chong Chóng', starsRequired: 0, stars: 0, svg: `<svg viewBox="0 0 100 100"><rect x="47" y="58" width="6" height="25" fill="#4ade80" stroke="#16a34a" stroke-width="1"/><path d="M40 83 L60 83 L65 96 L35 96 Z" fill="#60a5fa" stroke="#2563eb" stroke-width="1"/><polygon points="40,25 60,25 50,40" fill="#f87171" stroke="#dc2626" stroke-width="1"/><polygon points="25,40 25,60 40,50" fill="#f87171" stroke="#dc2626" stroke-width="1"/><polygon points="75,40 75,60 60,50" fill="#f87171" stroke="#dc2626" stroke-width="1"/><circle cx="50" cy="50" r="8" fill="#facc15" stroke="#f59e0b" stroke-width="1"/></svg>`, shapes: [{ name: 'tròn', name_vn: 'hình tròn', count: 1 },{ name: 'tam giác', name_vn: 'hình tam giác', count: 3 },{ name: 'chữ nhật', name_vn: 'hình chữ nhật', count: 1 }]},
+            { id: 'c', name: 'Đoàn Tàu', starsRequired: 3, stars: 0, svg: `<svg viewBox="0 0 150 100"><rect x="40" y="40" width="80" height="35" fill="#4ade80" stroke="#16a34a" stroke-width="1"/><rect x="50" y="20" width="25" height="20" fill="#f97316" stroke="#ea580c" stroke-width="1"/><rect x="85" y="25" width="30" height="15" fill="#60a5fa" stroke="#2563eb" stroke-width="1"/><polygon points="20,55 40,40 40,75" fill="#fcd34d" stroke="#f59e0b" stroke-width="1"/><circle cx="55" cy="85" r="10" fill="#ef4444" stroke="#dc2626" stroke-width="1"/><circle cx="105" cy="85" r="10" fill="#ef4444" stroke="#dc2626" stroke-width="1"/></svg>`, shapes: [{ name: 'tròn', name_vn: 'hình tròn', count: 2 },{ name: 'tam giác', name_vn: 'hình tam giác', count: 1 },{ name: 'chữ nhật', name_vn: 'hình chữ nhật', count: 3 }]},
+            { id: 'd', name: 'Tên Lửa', starsRequired: 5, stars: 0, svg: `<svg viewBox="0 0 100 110"><rect x="40" y="40" width="20" height="50" fill="#a8a29e" stroke="#78716c" stroke-width="1"/><polygon points="30,40 70,40 50,15" fill="#ef4444" stroke="#dc2626" stroke-width="1"/><polygon points="30,90 40,90 35,105" fill="#f97316" stroke="#ea580c" stroke-width="1"/><polygon points="70,90 60,90 65,105" fill="#f97316" stroke="#ea580c" stroke-width="1"/></svg>`, shapes: [{ name: 'tam giác', name_vn: 'hình tam giác', count: 3 },{ name: 'chữ nhật', name_vn: 'hình chữ nhật', count: 1 }]},
+            { id: 'e', name: 'Chú Cá', starsRequired: 8, stars: 0, svg: `<svg viewBox="0 0 100 100"><polygon points="10,50 80,15 80,85" fill="#34d399" stroke="#059669" stroke-width="1"/><polygon points="80,50 95,35 95,65" fill="#f97316" stroke="#ea580c" stroke-width="1"/><circle cx="30" cy="50" r="5" fill="#ffffff" stroke="#000000" stroke-width="1"/></svg>`, shapes: [{ name: 'tròn', name_vn: 'hình tròn', count: 1 },{ name: 'tam giác', name_vn: 'hình tam giác', count: 2 }]},
+            { id: 'f', name: 'Thuyền Buồm', starsRequired: 11, stars: 0, svg: `<svg viewBox="0 0 100 100"><rect x="48" y="20" width="4" height="50" fill="#854d0e" stroke="#422006" stroke-width="1"/><polygon points="52,22 80,50 52,50" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1"/><polygon points="48,22 20,50 48,50" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/><polygon points="20,70 30,70 30,85" fill="#60a5fa" stroke="#2563eb" stroke-width="1"/><rect x="30" y="70" width="40" height="15" fill="#60a5fa" stroke="#2563eb" stroke-width="1"/><polygon points="80,70 70,70 70,85" fill="#60a5fa" stroke="#2563eb" stroke-width="1"/></svg>`, shapes: [{ name: 'tam giác', name_vn: 'hình tam giác', count: 4 },{ name: 'chữ nhật', name_vn: 'hình chữ nhật', count: 2 }]}
+        ];
+
+        // --- CÁC BIẾN TRẠNG THÁI TRÒ CHƠI ---
+        let currentLevelIndex = 0;
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let totalStars = 0;
+        let totalQuestionsInLevel = 0;
+        let answeredQuestionsInLevel = 0;
+        let isMuted = false;
+        let vietnameseVoice = null;
+        const customAudio = new Audio();
+
+        // --- ÂM THANH ---
+        const synth = new Tone.Synth().toDestination();
+        const correctSound = () => { if(!isMuted) synth.triggerAttackRelease("C5", "8n", Tone.now()); }
+        const wrongSound = () => { if(!isMuted) synth.triggerAttackRelease("A2", "8n"); }
+        const winSound = () => { if(!isMuted) { synth.triggerAttackRelease("C4", "8n", Tone.now()); synth.triggerAttackRelease("E4", "8n", Tone.now() + 0.1); synth.triggerAttackRelease("G4", "8n", Tone.now() + 0.2); synth.triggerAttackRelease("C5", "8n", Tone.now() + 0.3); } }
+
+        // --- GIỌNG ĐỌC (TTS) ---
+        function speak(text, audioSrc) {
+            if (isMuted) return;
+            speechSynthesis.cancel();
+            
+            if (audioSrc) {
+                customAudio.src = audioSrc;
+                customAudio.play().catch(e => {
+                    console.warn(`Không thể tải file âm thanh tùy chỉnh: ${audioSrc}. Sử dụng giọng đọc AI.`);
+                    speak(text, null);
+                });
+            } else if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'vi-VN';
+                if (vietnameseVoice) utterance.voice = vietnameseVoice;
+                speechSynthesis.speak(utterance);
+            }
+        }
+
+        function loadVoices() {
+            const voices = speechSynthesis.getVoices();
+            const femaleVoice = voices.find(voice => voice.lang === 'vi-VN' && voice.name.toLowerCase().includes('nữ'));
+            vietnameseVoice = femaleVoice || voices.find(voice => voice.lang === 'vi-VN');
+        }
+
+        // --- DOM ELEMENTS ---
+        const startScreen = document.getElementById('start-screen'), gameScreen = document.getElementById('game-screen'), endScreen = document.getElementById('end-screen'), levelSelectionGrid = document.getElementById('level-selection-grid'), backToMenuBtn = document.getElementById('back-to-menu-btn'), imageDisplay = document.getElementById('image-display'), questionText = document.getElementById('question-text'), answerOptions = document.getElementById('answer-options'), scoreDisplay = document.getElementById('score'), finalScoreDisplay = document.getElementById('final-score'), progressBar = document.getElementById('progress-bar'), feedbackIndicator = document.getElementById('feedback-indicator'), restartGameBtn = document.getElementById('restart-game-btn'), startTitle = document.getElementById('start-title'), startSubtitle = document.getElementById('start-subtitle'), toggleSoundBtn = document.getElementById('toggle-sound-btn'), soundOnIcon = document.getElementById('sound-on-icon'), soundOffIcon = document.getElementById('sound-off-icon'), endTitle = document.getElementById('end-title'), endSubtitle = document.getElementById('end-subtitle'), endEmoji = document.getElementById('end-emoji'), totalStarsDisplay = document.getElementById('total-stars-display'), speakQuestionBtn = document.getElementById('speak-question-btn'), starsEarned = document.getElementById('stars-earned');
+
+        // --- LƯU TRỮ DỮ LIỆU ---
+        function saveData() {
+            const gameData = {
+                levelsData: levels.map(l => ({ id: l.id, stars: l.stars })),
+                totalStars: totalStars
+            };
+            localStorage.setItem('hinhHocGameData', JSON.stringify(gameData));
+        }
+
+        function loadData() {
+            const savedData = localStorage.getItem('hinhHocGameData');
+            if (savedData) {
+                const gameData = JSON.parse(savedData);
+                totalStars = gameData.totalStars;
+                levels.forEach(level => {
+                    const savedLevel = gameData.levelsData.find(l => l.id === level.id);
+                    if (savedLevel) {
+                        level.stars = savedLevel.stars;
+                    }
+                });
+            }
+        }
+
+        // --- CÁC HÀM XỬ LÝ TRÒ CHƠI ---
+        function initGame() {
+            loadData();
+            levelSelectionGrid.innerHTML = ''; 
+            levels.forEach((level, index) => {
+                const card = document.createElement('button');
+                card.className = 'level-card bg-white/50 p-4 rounded-lg shadow-md border-2 border-white';
+                card.innerHTML = `
+                    ${level.svg}
+                    <p class="mt-2 font-bold text-sky-800 text-lg">${level.name}</p>
+                    <div class="star-container absolute top-1 left-1/2 -translate-x-1/2 flex gap-1"></div>
+                    <div class="lock-overlay absolute inset-0 flex flex-col justify-center items-center z-10 hidden">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-slate-500"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                        <p class="font-bold text-slate-600 mt-2"></p>
+                    </div>
+                `;
+                card.onclick = () => startGame(index);
+                levelSelectionGrid.appendChild(card);
+            });
+            
+            backToMenuBtn.addEventListener('click', () => {
+                endScreen.classList.add('hidden');
+                startScreen.classList.remove('hidden');
+                updateLevelCards(); 
+            });
+
+            restartGameBtn.addEventListener('click', () => {
+                localStorage.removeItem('hinhHocGameData');
+                totalStars = 0;
+                levels.forEach(l => l.stars = 0);
+                updateLevelCards();
+            });
+
+            toggleSoundBtn.addEventListener('click', () => {
+                isMuted = !isMuted;
+                soundOnIcon.classList.toggle('hidden');
+                soundOffIcon.classList.toggle('hidden');
+                if (!isMuted) speak("Âm thanh đã được bật.");
+                else {
+                    speechSynthesis.cancel();
+                    customAudio.pause();
+                }
+            });
+
+            if ('speechSynthesis' in window) {
+                loadVoices();
+                if (speechSynthesis.onvoiceschanged !== undefined) {
+                    speechSynthesis.onvoiceschanged = loadVoices;
+                }
+            }
+            updateLevelCards();
+        }
+        
+        function updateLevelCards() {
+            let completedCount = 0;
+            totalStarsDisplay.textContent = totalStars;
+            const cards = levelSelectionGrid.querySelectorAll('.level-card');
+            cards.forEach((card, index) => {
+                const level = levels[index];
+                const isUnlocked = totalStars >= level.starsRequired;
+                const isCompleted = level.stars > 0;
+
+                card.disabled = !isUnlocked || isCompleted;
+
+                const lockOverlay = card.querySelector('.lock-overlay');
+                lockOverlay.classList.toggle('hidden', isUnlocked);
+                
+                if(!isUnlocked) {
+                    card.classList.add('locked');
+                    lockOverlay.querySelector('p').textContent = `${level.starsRequired} ★`;
+                } else {
+                    card.classList.remove('locked');
+                }
+                
+                const starContainer = card.querySelector('.star-container');
+                starContainer.innerHTML = '';
+                for(let i = 0; i < 3; i++) {
+                    starContainer.innerHTML += `<span class="text-2xl ${i < level.stars ? 'text-yellow-400' : 'text-slate-300'}">★</span>`;
+                }
+
+                const existingCheckmark = card.querySelector('.completion-check');
+                if (existingCheckmark) existingCheckmark.remove();
+
+                if (isCompleted) {
+                    completedCount++;
+                    card.disabled = true;
+                    const checkmark = document.createElement('div');
+                    checkmark.className = 'completion-check absolute inset-0 flex items-center justify-center bg-white/60 rounded-lg z-20';
+                    checkmark.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="text-green-500"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+                    card.appendChild(checkmark);
+                }
+            });
+
+            if (completedCount === levels.length) {
+                startTitle.textContent = 'Chúc Mừng Con!';
+                startSubtitle.innerHTML = `Con đã hoàn thành tất cả thử thách!<br>Tổng số sao của con là: <span class="text-amber-500 font-black">${totalStars}</span>`;
+                restartGameBtn.classList.remove('hidden');
+                levelSelectionGrid.classList.add('hidden');
+            } else {
+                startTitle.textContent = 'THÀNH PHỐ HÌNH HỌC';
+                const subtitleText = 'Bé hãy chọn một hình để bắt đầu thử thách nhé!';
+                startSubtitle.textContent = subtitleText;
+                restartGameBtn.classList.add('hidden');
+                levelSelectionGrid.classList.remove('hidden');
+            }
+        }
+
+        function startGame(levelIndex) {
+            Tone.start(); 
+            currentLevelIndex = levelIndex;
+            currentQuestionIndex = 0;
+            score = 0;
+            
+            const currentLevel = levels[currentLevelIndex];
+            currentLevel.questions = currentLevel.shapes.filter(s => s.count > 0);
+            totalQuestionsInLevel = currentLevel.questions.length;
+            answeredQuestionsInLevel = 0;
+            
+            updateScore();
+            updateProgressBar();
+
+            startScreen.classList.add('hidden');
+            endScreen.classList.add('hidden');
+            gameScreen.classList.remove('hidden');
+            
+            imageDisplay.innerHTML = currentLevel.svg;
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            const level = levels[currentLevelIndex];
+            if (currentQuestionIndex >= level.questions.length) {
+                endLevel();
+                return;
+            }
+
+            const question = level.questions[currentQuestionIndex];
+            const questionTextContent = `Trong ${level.name}, có bao nhiêu ${question.name_vn}?`;
+            questionText.textContent = questionTextContent;
+            
+            speakQuestionBtn.onclick = () => speak(questionTextContent, question.audio);
+
+            answerOptions.innerHTML = '';
+            const correctAnswer = question.count;
+            const options = generateOptions(correctAnswer);
+
+            options.forEach(option => {
+                const button = document.createElement('button');
+                button.textContent = option;
+                button.classList.add('answer-btn', 'w-full', 'text-lg', 'sm:text-xl', 'font-bold', 'py-3', 'sm:py-4', 'rounded-lg', 'shadow-md', 'text-white');
+                button.onclick = () => checkAnswer(option, correctAnswer, button);
+                answerOptions.appendChild(button);
+            });
+        }
+
+        function generateOptions(correctAnswer) {
+            let options = new Set([correctAnswer]);
+            while (options.size < 4) {
+                let randomOption = Math.max(0, correctAnswer + Math.floor(Math.random() * 5) - 2);
+                if (randomOption === correctAnswer) continue;
+                options.add(randomOption);
+            }
+            return Array.from(options).sort(() => Math.random() - 0.5);
+        }
+
+        function checkAnswer(selectedAnswer, correctAnswer, button) {
+            const buttons = answerOptions.querySelectorAll('button');
+            buttons.forEach(btn => btn.disabled = true);
+
+            if (selectedAnswer === correctAnswer) {
+                score += 10;
+                correctSound();
+                showFeedback(true);
+                button.classList.add('correct-answer');
+            } else {
+                wrongSound();
+                showFeedback(false);
+                button.classList.add('wrong-answer');
+                buttons.forEach(btn => {
+                    if (parseInt(btn.textContent) === correctAnswer) {
+                        btn.classList.add('correct-answer');
+                    }
+                });
+            }
+            
+            answeredQuestionsInLevel++;
+            updateScore();
+            updateProgressBar();
+
+            setTimeout(() => {
+                currentQuestionIndex++;
+                loadQuestion();
+            }, 1500);
+        }
+
+        function updateScore() {
+            scoreDisplay.textContent = score;
+        }
+
+        function updateProgressBar() {
+            const percentage = (answeredQuestionsInLevel / totalQuestionsInLevel) * 100;
+            progressBar.style.width = `${percentage}%`;
+        }
+        
+        function showFeedback(isCorrect) {
+            feedbackIndicator.innerHTML = isCorrect ? '<span class="text-green-500">✔</span>' : '<span class="text-red-500">✖</span>';
+            feedbackIndicator.querySelector('span').classList.add('feedback-icon');
+        }
+
+        function endLevel() {
+            winSound();
+            const maxScore = totalQuestionsInLevel * 10;
+            let stars = 0;
+            if (score === maxScore) stars = 3;
+            else if (score >= maxScore * 0.7) stars = 2;
+            else if (score >= maxScore * 0.5) stars = 1;
+
+            const currentLevel = levels[currentLevelIndex];
+            if (stars > currentLevel.stars) {
+                totalStars = totalStars - currentLevel.stars + stars;
+                currentLevel.stars = stars;
+            }
+            
+            if (stars >= 1) {
+                endTitle.textContent = "Hoàn Thành!";
+                endTitle.classList.remove('text-amber-500');
+                endTitle.classList.add('text-green-500');
+                endSubtitle.textContent = "Con đã làm rất tốt!";
+                endEmoji.textContent = "🎉";
+            } else {
+                endTitle.textContent = "Cố gắng hơn nhé!";
+                endTitle.classList.remove('text-green-500');
+                endTitle.classList.add('text-amber-500');
+                endSubtitle.textContent = "Lần sau con sẽ làm tốt hơn!";
+                endEmoji.textContent = "💪";
+            }
+            
+            starsEarned.innerHTML = '';
+            for(let i=0; i<3; i++) {
+                starsEarned.innerHTML += `<span class=" ${i < stars ? 'text-yellow-400' : 'text-slate-300'}">★</span>`;
+            }
+
+            gameScreen.classList.add('hidden');
+            endScreen.classList.remove('hidden');
+            saveData();
+            speak(endTitle.textContent);
+        }
+
+        window.onload = initGame;
+
+    </script>
+</body>
+</html>
